@@ -1,0 +1,34 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-detect:
+    name: Build, unit test, load into the runner's kernel
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Regenerate BPF bindings and check they are committed
+        run: |
+          ./build.sh sh -c 'cd internal/sensor && go generate ./...'
+          git diff --exit-code -- internal/sensor
+
+      - name: Vet, format and unit tests
+        run: |
+          # shellcheck disable=SC2016 # expanded inside the build container
+          ./build.sh sh -c 'test -z "$(gofmt -l .)" && go vet ./... && go test ./...'
+
+      - name: Build
+        run: ./build.sh sh -c 'CGO_ENABLED=0 go build -o bin/nightjar ./cmd/nightjar'
+
+      # Loads the CO-RE object into the runner's kernel (a different version from the
+      # development machine) and requires all eight rules to fire.
+      - name: End-to-end detections
+        run: test/e2e.sh
