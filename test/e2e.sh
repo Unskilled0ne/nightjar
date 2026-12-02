@@ -15,6 +15,7 @@ for _ in $(seq 1 30); do
     sleep 1
 done
 docker logs nightjar-e2e 2>&1 | tail -3
+echo "kernel $(uname -r), docker $(docker version -f '{{.Server.Version}}')"
 
 # Docker's default seccomp profile rejects init_module and bpf() before the syscall
 # tracepoint fires, so those attempts are only visible from unconfined containers, which

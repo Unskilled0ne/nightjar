@@ -53,10 +53,9 @@ const (
 	nightjarProgOnCommitCreds = "on_commit_creds"
 	nightjarProgOnConnect     = "on_connect"
 	nightjarProgOnExec        = "on_exec"
-	nightjarProgOnFinitModule = "on_finit_module"
-	nightjarProgOnInitModule  = "on_init_module"
 	nightjarProgOnMemfd       = "on_memfd"
 	nightjarProgOnPtrace      = "on_ptrace"
+	nightjarProgOnSysEnter    = "on_sys_enter"
 	nightjarVarSelfTgid       = "self_tgid"
 	nightjarVarUnusedEvent    = "unused_event"
 )
@@ -109,10 +108,9 @@ type nightjarProgramSpecs struct {
 	OnCommitCreds *ebpf.ProgramSpec `ebpf:"on_commit_creds"`
 	OnConnect     *ebpf.ProgramSpec `ebpf:"on_connect"`
 	OnExec        *ebpf.ProgramSpec `ebpf:"on_exec"`
-	OnFinitModule *ebpf.ProgramSpec `ebpf:"on_finit_module"`
-	OnInitModule  *ebpf.ProgramSpec `ebpf:"on_init_module"`
 	OnMemfd       *ebpf.ProgramSpec `ebpf:"on_memfd"`
 	OnPtrace      *ebpf.ProgramSpec `ebpf:"on_ptrace"`
+	OnSysEnter    *ebpf.ProgramSpec `ebpf:"on_sys_enter"`
 }
 
 // nightjarMapSpecs contains maps before they are loaded into the kernel.
@@ -180,10 +178,9 @@ type nightjarPrograms struct {
 	OnCommitCreds *ebpf.Program `ebpf:"on_commit_creds"`
 	OnConnect     *ebpf.Program `ebpf:"on_connect"`
 	OnExec        *ebpf.Program `ebpf:"on_exec"`
-	OnFinitModule *ebpf.Program `ebpf:"on_finit_module"`
-	OnInitModule  *ebpf.Program `ebpf:"on_init_module"`
 	OnMemfd       *ebpf.Program `ebpf:"on_memfd"`
 	OnPtrace      *ebpf.Program `ebpf:"on_ptrace"`
+	OnSysEnter    *ebpf.Program `ebpf:"on_sys_enter"`
 }
 
 func (p *nightjarPrograms) Close() error {
@@ -194,10 +191,9 @@ func (p *nightjarPrograms) Close() error {
 		p.OnCommitCreds,
 		p.OnConnect,
 		p.OnExec,
-		p.OnFinitModule,
-		p.OnInitModule,
 		p.OnMemfd,
 		p.OnPtrace,
+		p.OnSysEnter,
 	)
 }
 

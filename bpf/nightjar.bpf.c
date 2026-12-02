@@ -176,22 +176,28 @@ struct syscall_enter {
     unsigned long args[6];
 };
 
-SEC("tracepoint/syscalls/sys_enter_finit_module")
-int on_finit_module(struct syscall_enter *ctx) {
-    struct event *e = start(EV_MODULE);
-    if (!e)
-        return 0;
-    e->request = (long)ctx->args[0];  // fd
-    bpf_ringbuf_submit(e, 0);
-    return 0;
-}
+// Module loading is watched from the generic sys_enter raw tracepoint, not from the
+// per-syscall sys_enter_{f,}init_module tracepoints: on some kernels (seen on the Azure
+// 7.0 kernel that GitHub runners use) the per-syscall events reach ftrace but never run
+// attached BPF programs, while sys_enter always does. Falco and Tetragon hook here too.
+// The filter is the first instruction, so the cost on every other syscall is a compare.
+#define NR_INIT_MODULE 175   // x86-64
+#define NR_FINIT_MODULE 313  // x86-64
+#define PT_REGS_DI 14        // first syscall argument in the x86-64 struct pt_regs
 
-SEC("tracepoint/syscalls/sys_enter_init_module")
-int on_init_module(struct syscall_enter *ctx) {
+SEC("tp_btf/sys_enter")
+int BPF_PROG(on_sys_enter, struct pt_regs *regs, long id) {
+    if (id != NR_FINIT_MODULE && id != NR_INIT_MODULE)
+        return 0;
     struct event *e = start(EV_MODULE);
     if (!e)
         return 0;
     e->request = -1;
+    if (id == NR_FINIT_MODULE) {
+        unsigned long fd = 0;
+        bpf_probe_read_kernel(&fd, sizeof(fd), &regs->regs[PT_REGS_DI]);
+        e->request = (long)fd;
+    }
     bpf_ringbuf_submit(e, 0);
     return 0;
 }

@@ -12,7 +12,7 @@
 | `tcp_connect` | fentry | Outbound TCP (v4 and v6) with destination |
 | `commit_creds` | fentry | Credential changes **outside** exec |
 | `begin_new_exec` | fentry + fexit | Marks the exec window so normal setuid execs are not reported |
-| `init_module` / `finit_module` | syscall tracepoints | Kernel module loading |
+| `sys_enter`, filtered to `init_module` / `finit_module` | BTF raw tracepoint | Kernel module loading (see below for why not the per-syscall tracepoints) |
 | `ptrace` | syscall tracepoint | `TRACEME`, `ATTACH`, `SEIZE`, `POKETEXT`/`POKEDATA` |
 | `memfd_create` | syscall tracepoint | Anonymous memory files used for fileless payloads |
 | `bpf(BPF_PROG_LOAD)` | syscall tracepoint | eBPF rootkits load programs too |
@@ -46,7 +46,9 @@ Running the first versions on a real desktop produced three classes of noise, bo
 - **sudo regains root through its saved uid.** It swaps euid by design. A saved-uid regain by a setuid-root image is ignored; reaching root without a saved root uid stays critical.
 - **IDEs and supervisors give shells socket stdio.** They use Unix socketpairs. NJ001 now requires an inet socket, which also lets it report the remote end.
 
-A third finding is documented rather than fixed: **Docker's default seccomp profile rejects `init_module` and `bpf()` before the syscall tracepoint fires**, so NJ004 and NJ007 only see those attempts in unconfined or privileged containers, which is where they can succeed.
+- **Per-syscall tracepoints are not reliable for module loading.** On GitHub's `ubuntu-latest` runner (Azure kernel 7.0) the `sys_enter_finit_module` event reached ftrace, yet the kernel's run counter showed the attached BPF program never ran, while the `bpf()` program on the same kind of tracepoint ran normally. NJ004 now hooks the generic `sys_enter` raw tracepoint and filters on the syscall number, as Falco and Tetragon do. CI on that kernel caught it.
+
+A further finding is documented rather than fixed: **Docker's default seccomp profile rejects `init_module` and `bpf()` before the syscall tracepoint fires**, so NJ004 and NJ007 only see those attempts in unconfined or privileged containers, which is where they can succeed.
 
 ## Proof
 

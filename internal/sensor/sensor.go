@@ -93,12 +93,7 @@ func Open() (*Sensor, error) {
 		func() (link.Link, error) {
 			return link.AttachTracing(link.TracingOptions{Program: s.objs.OnCommitCreds})
 		},
-		func() (link.Link, error) {
-			return link.Tracepoint("syscalls", "sys_enter_finit_module", s.objs.OnFinitModule, nil)
-		},
-		func() (link.Link, error) {
-			return link.Tracepoint("syscalls", "sys_enter_init_module", s.objs.OnInitModule, nil)
-		},
+		func() (link.Link, error) { return link.AttachTracing(link.TracingOptions{Program: s.objs.OnSysEnter}) },
 		func() (link.Link, error) {
 			return link.Tracepoint("syscalls", "sys_enter_ptrace", s.objs.OnPtrace, nil)
 		},
