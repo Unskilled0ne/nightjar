@@ -30,5 +30,8 @@ jobs:
 
       # Loads the CO-RE object into the runner's kernel (a different version from the
       # development machine) and requires all eight rules to fire.
+      - name: Diagnose module tracepoints
+        run: test/diag-module.sh
+
       - name: End-to-end detections
         run: test/e2e.sh
