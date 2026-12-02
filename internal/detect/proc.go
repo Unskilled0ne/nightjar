@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"syscall"
 )
 
 // ProcFS reads process context from a /proc mount (the host's, when containerised).
@@ -44,6 +45,16 @@ func (p ProcFS) Container(pid uint32) string {
 		return string(m[1][:12])
 	}
 	return ""
+}
+
+// SetuidRoot stats the process image through /proc/<pid>/exe.
+func (p ProcFS) SetuidRoot(pid uint32) bool {
+	info, err := os.Stat(fmt.Sprintf("%s/%d/exe", p.Root, pid))
+	if err != nil {
+		return false
+	}
+	st, ok := info.Sys().(*syscall.Stat_t)
+	return ok && info.Mode()&os.ModeSetuid != 0 && st.Uid == 0
 }
 
 // InetPeer looks the socket inode up in the process's network namespace tables.

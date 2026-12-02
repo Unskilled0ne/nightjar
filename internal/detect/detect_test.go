@@ -10,9 +10,10 @@ import (
 )
 
 type fakeHost struct {
-	fds  map[uint32][]string
-	exe  map[uint32]string
-	inet map[string]string
+	fds    map[uint32][]string
+	exe    map[uint32]string
+	inet   map[string]string
+	setuid map[uint32]bool
 }
 
 func (f fakeHost) FDTargets(pid uint32) []string { return f.fds[pid] }
@@ -72,6 +73,14 @@ func TestPrivilegeEscalationSeverityDependsOnSavedUID(t *testing.T) {
 	if exploit[0].Severity != Critical || regain[0].Severity != Medium {
 		t.Fatalf("exploit %s, regain %s", exploit[0].Severity, regain[0].Severity)
 	}
+	// sudo regains root through its saved uid on purpose.
+	sudo := NewEngine(fakeHost{setuid: map[uint32]bool{50: true}})
+	if got := sudo.Handle(sensor.Event{Type: sensor.TypeCreds, PID: 50, OldEUID: 1, OldSUID: 0}); len(got) != 0 {
+		t.Fatalf("setuid-root binary must not alert: %v", got)
+	}
+	if got := sudo.Handle(sensor.Event{Type: sensor.TypeCreds, PID: 50, OldEUID: 1000, OldSUID: 1000}); len(got) != 1 {
+		t.Fatalf("a setuid binary reaching root without a saved root uid is still critical: %v", got)
+	}
 }
 
 func TestPtraceSeverities(t *testing.T) {
@@ -127,3 +136,5 @@ func TestParseHexEndpoint(t *testing.T) {
 		t.Fatalf("v4-mapped v6: %s", got)
 	}
 }
+
+func (f fakeHost) SetuidRoot(pid uint32) bool { return f.setuid[pid] }

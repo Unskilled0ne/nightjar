@@ -49,6 +49,8 @@ type Host interface {
 	// InetPeer returns the remote endpoint of a TCP/UDP socket inode owned by pid.
 	// Unix sockets (socketpairs used for IPC by IDEs, supervisors, ...) are not found.
 	InetPeer(pid uint32, inode string) (string, bool)
+	// SetuidRoot reports whether the process image is a setuid-root file (sudo, su, ...).
+	SetuidRoot(pid uint32) bool
 	Exe(pid uint32) string
 	Container(pid uint32) string
 }
@@ -157,6 +159,10 @@ func (e *Engine) Handle(ev sensor.Event) []Alert {
 
 	case sensor.TypeCreds:
 		sev, reason := Critical, "effective uid became 0 outside exec with no saved root uid: kernel exploit pattern"
+		if ev.OldSUID == 0 && e.host.SetuidRoot(ev.PID) {
+			// sudo, su and pkexec swap euid through the saved root uid by design.
+			break
+		}
 		if ev.OldSUID == 0 {
 			// A process that started as root, dropped to a user and regains root through its
 			// saved set-user-ID is allowed by the kernel; unusual but not an exploit by itself.
