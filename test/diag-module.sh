@@ -1,13 +1,18 @@
 #!/usr/bin/env bash
-# Temporary: does the kernel's own syscall tracing see finit_module / init_module here?
+# Temporary: is finit_module seen when called from the host vs from a container?
 set -u
 T=/sys/kernel/tracing
-for ev in sys_enter_finit_module sys_enter_init_module sys_enter_bpf; do
-  echo "$ev id=$(sudo cat $T/events/syscalls/$ev/id 2>&1)"
-  echo 1 | sudo tee $T/events/syscalls/$ev/enable >/dev/null
-done
-echo | sudo tee $T/trace >/dev/null
-python3 -c 'import ctypes; l=ctypes.CDLL(None, use_errno=True); print("finit", l.syscall(313, -1, b"", 0), ctypes.get_errno()); print("init", l.syscall(175, None, 0, b""), ctypes.get_errno()); print("bpf", l.syscall(321, 5, None, 0), ctypes.get_errno())'
-sudo grep -E 'sys_(finit_module|init_module|bpf)\(' $T/trace | tail -5 || echo "ftrace saw none"
-for ev in sys_enter_finit_module sys_enter_init_module sys_enter_bpf; do echo 0 | sudo tee $T/events/syscalls/$ev/enable >/dev/null; done
-grep -E 'finit_module|init_module' /proc/kallsyms | head -6
+out=$(mktemp -d)
+docker run -d --name nj-diag --privileged --pid=host -v $T:$T -v "$PWD/bin/nightjar:/nightjar:ro" -v "$out:/out" \
+  debian:trixie-slim /nightjar -output /out/alerts.jsonl >/dev/null
+for _ in $(seq 1 30); do docker logs nj-diag 2>&1 | grep -q attached && break; sleep 1; done
+echo 1 | sudo tee $T/events/syscalls/sys_enter_finit_module/enable >/dev/null; echo | sudo tee $T/trace >/dev/null
+python3 -c 'import ctypes; ctypes.CDLL(None).syscall(313, -1, b"", 0)'; echo "host call done"
+sleep 1
+docker run --rm --security-opt seccomp=unconfined python:3.12-slim python3 -c 'import ctypes; ctypes.CDLL(None).syscall(313, -1, b"", 0); print("container call done")'
+docker run --rm --security-opt seccomp=unconfined python:3.12-slim sh -c 'cat /proc/self/status | grep -iE "^(Cap|NoNewPrivs|Seccomp)"'
+sleep 3
+echo "--- ftrace"; sudo grep -E 'sys_finit_module\(' $T/trace | awk '{print $1}'
+echo "--- nightjar NJ004 alerts"; docker exec nj-diag cat /out/alerts.jsonl | grep -o '"id":"NJ004"[^}]*"message":"[^"]*"' || echo none
+docker logs nj-diag 2>&1 | tail -5
+docker rm -f nj-diag >/dev/null

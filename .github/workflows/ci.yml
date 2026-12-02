@@ -31,7 +31,7 @@ jobs:
       # Loads the CO-RE object into the runner's kernel (a different version from the
       # development machine) and requires all eight rules to fire.
       - name: Diagnose module tracepoints
-        run: test/diag-module.sh
+        run: ./build.sh sh -c "CGO_ENABLED=0 go build -o bin/nightjar ./cmd/nightjar" && test/diag-module.sh
 
       - name: End-to-end detections
         run: test/e2e.sh
