@@ -15,6 +15,9 @@ for _ in $(seq 1 30); do
     sleep 1
 done
 docker logs nightjar-e2e 2>&1 | tail -3
+grep -E "^Seccomp" /proc/self/status | sed "s/^/host /"
+systemctl show docker containerd -p SystemCallFilter 2>/dev/null | cut -c1-200
+docker run --rm --security-opt seccomp=unconfined debian:trixie-slim grep -E "^Seccomp" /proc/self/status | sed "s/^/container /"
 echo "kernel $(uname -r), docker $(docker version -f '{{.Server.Version}}')"
 
 # Docker's default seccomp profile rejects init_module and bpf() before the syscall
