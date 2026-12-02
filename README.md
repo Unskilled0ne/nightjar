@@ -40,9 +40,10 @@ Alerts are JSON lines with ECS-style fields (`process.*`, `process.parent.*`, `c
 
 ### False positives found by running it, and fixed
 
-Running the first version on a real desktop for a minute produced two classes of noise, both now regression-tested:
+Running the first versions on a real desktop produced three classes of noise, both now regression-tested:
 
 - **runc and systemd execute through `/proc/self/fd/N`.** runc re-executes itself that way and systemd runs `systemd-executor` that way, so "exec path is an fd" is not fileless. NJ002 now requires the *image* to be an anonymous memfd.
+- **sudo regains root through its saved uid.** It swaps euid by design. A saved-uid regain by a setuid-root image is ignored; reaching root without a saved root uid stays critical.
 - **IDEs and supervisors give shells socket stdio.** They use Unix socketpairs. NJ001 now requires an inet socket, which also lets it report the remote end.
 
 A third finding is documented rather than fixed: **Docker's default seccomp profile rejects `init_module` and `bpf()` before the syscall tracepoint fires**, so NJ004 and NJ007 only see those attempts in unconfined or privileged containers, which is where they can succeed.
